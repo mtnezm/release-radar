@@ -76,7 +76,7 @@ jobs:
           grep -qi '^content-security-policy:' headers
           grep -qi '^x-frame-options: deny' headers
           test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8080/api/watch)" = 401
-          test "$(docker exec rr id -u)" = 1000
+          test "$(docker exec rr awk '/^Uid:/{print $2}' /proc/1/status)" = 1000  # the app process, not the exec shell
           docker exec rr stat -c %a /data/radar.db | grep -qx 600
       - name: Smoke test logs
         if: failure()
