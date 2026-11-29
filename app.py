@@ -1,4 +1,14 @@
-import hmac, html, json, logging, os, re, secrets, smtplib, sqlite3, threading, time
+import hmac
+import html
+import json
+import logging
+import os
+import re
+import secrets
+import smtplib
+import sqlite3
+import threading
+import time
 from datetime import timedelta
 from email.message import EmailMessage
 
@@ -65,7 +75,7 @@ def init():
     except OSError as ex:
         log.error("Cannot write to %s (%s). Make the folder writable for the container user, "
                   "e.g. `chown -R 1000:1000 ./data`.", os.path.dirname(DB), ex)
-        raise SystemExit(1)
+        raise SystemExit(1) from None
     with db() as c:
         c.execute("CREATE TABLE IF NOT EXISTS watch(kind TEXT, ref TEXT, name TEXT, state TEXT DEFAULT '',"
                   " poster TEXT DEFAULT '', PRIMARY KEY(kind, ref))")
@@ -246,7 +256,8 @@ def season_options(d, cc):
             sv = o["service"]["id"]
             if o["type"] in LIVE:
                 n = sum(any(x["service"]["id"] == sv and x["type"] in LIVE for x in e) for e in eps)
-                out[f"{t}|{sv}"] = {"t": t, "sv": sv, "name": o["service"]["name"], "n": n, "link": o.get("link", ""), "s": num}
+                out[f"{t}|{sv}"] = {"t": t, "sv": sv, "name": o["service"]["name"], "n": n,
+                                    "link": o.get("link", ""), "s": num}
     return out
 
 
@@ -270,7 +281,8 @@ def check_tv(w):
             continue
         if k not in seen:
             more = f" ({v['n']} episodes so far)" if v["n"] else ""
-            notify(f"📺 {w['name']}: {v['t']} is on {v['name']}", f"{v['t']} just became available on {v['name']}{more}.", v["link"])
+            notify(f"📺 {w['name']}: {v['t']} is on {v['name']}",
+                   f"{v['t']} just became available on {v['name']}{more}.", v["link"])
         elif k in old and v["n"] > old[k]["n"]:
             d = v["n"] - old[k]["n"]
             notify(f"📺 {w['name']}: {d} new episode{'s' if d > 1 else ''} on {v['name']}",
@@ -434,7 +446,8 @@ def api_search():
     try:
         return jsonify(search(request.args["kind"], request.args["q"][:200]))
     except Exception as ex:
-        return jsonify({"error": str(ex) if isinstance(ex, RuntimeError) else _err(ex, get_setting("api_key", ""))}), 500
+        msg = str(ex) if isinstance(ex, RuntimeError) else _err(ex, get_setting("api_key", ""))
+        return jsonify(error=msg), 500
 
 
 @app.get("/api/watch")
@@ -451,9 +464,10 @@ def api_list():
 @app.post("/api/watch")
 def api_add():
     b = request.get_json(silent=True) or {}
-    if b.get("kind") not in KIND_CHECKS or not REF.fullmatch(str(b.get("ref", ""))) or not str(b.get("name", "")).strip():
+    kind, ref, name = b.get("kind"), str(b.get("ref", "")), str(b.get("name", "")).strip()
+    if kind not in KIND_CHECKS or not REF.fullmatch(ref) or not name:
         return jsonify(error="Invalid item"), 400
-    b = {"kind": b["kind"], "ref": str(b["ref"]), "name": str(b["name"])[:200], "poster": str(b.get("poster") or "")[:500]}
+    b = {"kind": kind, "ref": ref, "name": name[:200], "poster": str(b.get("poster") or "")[:500]}
     with db() as c:
         c.execute("INSERT OR IGNORE INTO watch(kind, ref, name, poster) VALUES(?,?,?,?)",
                   (b["kind"], str(b["ref"]), b["name"], b.get("poster", "")))
@@ -552,4 +566,5 @@ if __name__ == "__main__":
     threading.Thread(target=loop, daemon=True).start()
     from waitress import serve
     log.info("listening on port %s", os.environ.get("PORT", "8080"))
-    serve(app, host="0.0.0.0", port=int(os.environ.get("PORT", "8080")), threads=8)
+    serve(app, host="0.0.0.0",  # noqa: S104 - runs in a container; publish the port to limit exposure
+          port=int(os.environ.get("PORT", "8080")), threads=8)

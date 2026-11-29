@@ -1,4 +1,6 @@
 FROM python:3.12-slim
+# pick up Debian security fixes that the base image hasn't been rebuilt with yet
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
 RUN useradd --uid 1000 --no-create-home radar && mkdir /data && chown radar /data
 WORKDIR /app
 COPY requirements.txt .

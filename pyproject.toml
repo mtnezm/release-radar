@@ -1,0 +1,7 @@
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+# pycodestyle, pyflakes, bugbear, bandit (security), pyupgrade
+select = ["E", "F", "W", "B", "S", "UP"]
