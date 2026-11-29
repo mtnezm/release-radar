@@ -1,3 +1,5 @@
+<img src="static/icon.svg" width="96" align="right" alt="">
+
 # Release Radar
 
 Self-hosted alerts for when shows, movies and music you follow become available. You get a notification when:

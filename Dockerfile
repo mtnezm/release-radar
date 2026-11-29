@@ -6,9 +6,10 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY app.py index.html login.html /app/
+COPY static /app/static/
 COPY entrypoint.sh /entrypoint.sh
 # don't depend on the host's file modes
-RUN chmod 644 /app/app.py /app/index.html /app/login.html && chmod 755 /entrypoint.sh
+RUN chmod 644 /app/app.py /app/index.html /app/login.html && chmod -R a+rX,go-w /app/static && chmod 755 /entrypoint.sh
 ENV DATA_DIR=/data PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 VOLUME /data
 EXPOSE 8080

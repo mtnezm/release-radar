@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>Release Radar</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1c2642"/><stop offset="1" stop-color="#0e1320"/>
+    </linearGradient>
+    <linearGradient id="sweep" gradientUnits="userSpaceOnUse" x1="180" y1="93" x2="383" y2="129">
+      <stop offset="0" stop-color="#f0a500" stop-opacity="0"/><stop offset="1" stop-color="#f0a500" stop-opacity=".55"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#bg)"/>
+  <rect x="4" y="4" width="504" height="504" rx="112" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width="8"/>
+  <g fill="none" stroke="#e8ecf5" stroke-width="22">
+    <circle cx="256" cy="256" r="180" opacity=".36"/>
+    <circle cx="256" cy="256" r="104" opacity=".6"/>
+  </g>
+  <!-- sweep: trailing glow, leading edge, and a fresh "blip" it just found -->
+  <path d="M256 256 L179.93 92.87 A180 180 0 0 1 383.28 128.72 Z" fill="url(#sweep)"/>
+  <path d="M256 256 L383.28 128.72" stroke="#f0a500" stroke-width="26" stroke-linecap="round"/>
+  <circle cx="232" cy="117" r="42" fill="#ffb938" opacity=".25"/>
+  <circle cx="232" cy="117" r="22" fill="#ffb938"/>
+  <circle cx="256" cy="256" r="26" fill="#f0a500"/>
+</svg>

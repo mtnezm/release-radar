@@ -386,7 +386,7 @@ def headers(r):
 
 @app.before_request
 def guard():
-    if request.path == "/login" or session.get("u"):
+    if request.path in ("/login", "/favicon.ico") or request.path.startswith("/static/") or session.get("u"):
         return None
     if request.path.startswith("/api/"):
         return jsonify(error="Sign in required"), 401
@@ -432,6 +432,11 @@ def login():
 def logout():
     session.clear()
     return jsonify(ok=True)
+
+
+@app.get("/favicon.ico")
+def favicon():
+    return send_file(os.path.join(HERE, "static", "favicon.ico"), max_age=86400)
 
 
 @app.get("/")
