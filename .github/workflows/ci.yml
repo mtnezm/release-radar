@@ -1,4 +1,4 @@
-name: Build image
+name: CI
 
 on:
   push:
@@ -9,45 +9,158 @@ on:
 
 permissions:
   contents: read
-  packages: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # never cancel a run on main mid-release
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Third-party code is pinned to exact commits / image digests, so a moved tag can't change what runs here.
+env:
+  SHELLCHECK: koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d
+  HADOLINT: hadolint/hadolint:v2.15.1@sha256:32dac94127fd60b7b7e3fbfc65e1383b9b5e25c9bfd7b8536de7a539fe68a12d
+  ACTIONLINT: rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
+  GITLEAKS: ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+  TRIVY: aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
 
 jobs:
-  build:
+  lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Ruff (lint + bandit security rules)
+        run: pip install ruff==0.17.6 && ruff check --output-format github .
+      - name: ShellCheck
+        run: docker run --rm -v "$PWD:/mnt:ro" "$SHELLCHECK" /mnt/entrypoint.sh
+      - name: Hadolint
+        run: docker run --rm -i "$HADOLINT" < Dockerfile
+      - name: actionlint
+        run: docker run --rm -v "$PWD:/repo:ro" -w /repo "$ACTIONLINT" -color
 
-      - uses: docker/setup-qemu-action@v4
-      - uses: docker/setup-buildx-action@v4
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # scan the whole history, not just the last commit
+      - name: Gitleaks (secrets in git history)
+        run: docker run --rm -v "$PWD:/repo:ro" "$GITLEAKS" git /repo --no-banner --redact --exit-code 1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: pip-audit (known vulnerabilities in dependencies)
+        run: pip install pip-audit==2.10.1 && pip-audit -r requirements.txt
 
-      - name: Log in to ghcr.io
-        if: github.event_name != 'pull_request'
-        uses: docker/login-action@v4
+  image:
+    needs: [lint, security]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          tags: release-radar:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Smoke test
+        run: |
+          docker run -d --name rr -p 8080:8080 release-radar:ci
+          for _ in $(seq 20); do curl -fsS -o /dev/null localhost:8080/login && break; sleep 1; done
+          curl -fsS -D headers -o /dev/null localhost:8080/login
+          grep -qi '^content-security-policy:' headers
+          grep -qi '^x-frame-options: deny' headers
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8080/api/watch)" = 401
+          test "$(docker exec rr id -u)" = 1000
+          docker exec rr stat -c %a /data/radar.db | grep -qx 600
+      - name: Smoke test logs
+        if: failure()
+        run: docker logs rr
+      - name: Trivy (image vulnerabilities, secrets, misconfig)
+        run: >-
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY" image
+          --severity HIGH,CRITICAL --ignore-unfixed --scanners vuln,secret,misconfig --exit-code 1
+          release-radar:ci
+
+  publish:
+    needs: image
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create tags and releases
+      packages: write # push to ghcr.io
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # needs tags and history to work out the next version
+
+      - name: Work out version
+        id: ver
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"; echo "release=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if [[ "$GITHUB_REF" != refs/heads/main ]]; then echo "release=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          last=$(git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*' 2>/dev/null || true)
+          if [[ -z "$last" ]]; then
+            next=1.0.0
+          elif [[ "$(git rev-list -n1 "$last")" == "$GITHUB_SHA" ]]; then
+            next=""  # this commit is already released (re-run)
+          else
+            IFS=. read -r major minor patch <<< "${last#v}"
+            subjects=$(git log --format=%s "$last..HEAD")
+            bodies=$(git log --format=%b "$last..HEAD")
+            if grep -qE '^[a-z]+(\(.+\))?!:' <<< "$subjects" || grep -q '^BREAKING CHANGE' <<< "$bodies"; then
+              next="$((major + 1)).0.0"
+            elif grep -qE '^feat(\(.+\))?:' <<< "$subjects"; then
+              next="$major.$((minor + 1)).0"
+            elif grep -qvE '^(docs|ci|chore|test|style|build)(\(.+\))?:' <<< "$subjects"; then
+              next="$major.$minor.$((patch + 1))"
+            else
+              next=""  # only docs/CI/chore commits: nothing to release
+            fi
+          fi
+          echo "version=$next" >> "$GITHUB_OUTPUT"
+          echo "release=$([[ -n "$next" ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "Previous: ${last:-none}, next: ${next:-no release}" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - id: meta
-        uses: docker/metadata-action@v6
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ghcr.io/${{ github.repository }}
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{version}},value=${{ steps.ver.outputs.version }},enable=${{ steps.ver.outputs.version != '' }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ steps.ver.outputs.version }},enable=${{ steps.ver.outputs.version != '' }}
             type=sha
 
-      - uses: docker/build-push-action@v7
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           platforms: linux/amd64,linux/arm64
-          push: ${{ github.event_name != 'pull_request' }}
+          push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      # After the image is pushed, so a release never points at an image that doesn't exist.
+      - name: Create release
+        if: steps.ver.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: gh release create "v$VERSION" --target "$GITHUB_SHA" --title "v$VERSION" --generate-notes

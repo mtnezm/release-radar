@@ -52,4 +52,21 @@ pip install -r requirements.txt
 DATA_DIR=./data python app.py
 ```
 
-Pushes to `main` publish `ghcr.io/mtnezm/release-radar:latest` (amd64 + arm64). Tags like `v1.2.0` also publish `1.2.0` and `1.2`.
+CI runs on every push and pull request:
+
+- **Lint:** ruff, including its security rules, plus ShellCheck, Hadolint and actionlint
+- **Security:** Gitleaks over the full git history, and pip-audit for the dependencies
+- **Image checks:** a smoke test of the built image, then a Trivy scan that fails on fixable HIGH/CRITICAL issues
+
+Nothing is published unless all of these pass.
+
+Releases are automatic. Each push to `main` publishes `latest` (amd64 + arm64), and the version is bumped based on the commit messages since the last release ([Conventional Commits](https://www.conventionalcommits.org)):
+
+| Commits since the last release           | Bump  |
+|------------------------------------------|-------|
+| `feat!:` or a `BREAKING CHANGE:` footer   | major |
+| `feat:`                                   | minor |
+| anything else                             | patch |
+| only `docs:` `ci:` `chore:` `test:` `style:` `build:` | no release |
+
+A release creates the `vX.Y.Z` git tag, a GitHub release with notes, and the image tags `X.Y.Z` and `X.Y`.
