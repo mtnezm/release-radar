@@ -1,0 +1,7 @@
+# runtime data: holds API keys, tokens and the password hash
+data/
+*.db
+__pycache__/
+*.pyc
+.venv/
+files.zip

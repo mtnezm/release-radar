@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Release Radar</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='9' fill='%23f0a500'/></svg>">
+<style>
+:root{color-scheme:light dark;--bg:#f2f4f8;--card:#fff;--line:#dde2ec;--tx:#131a2b;--mu:#5d6883;--ac:#f0a500;--act:#8a5a00;--ok:#0f766e}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1320;--card:#161d2e;--line:#26304a;--tx:#e8ecf5;--mu:#98a3bd;--act:#ffb938;--ok:#4fd1a5}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 ui-sans-serif,"SF Pro Display","Segoe UI Variable Display",system-ui,sans-serif}
+main{max-width:1040px;margin:0 auto;padding:1.5rem 1.25rem 4rem}
+header{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap;margin-bottom:2rem}
+header .home{display:flex;align-items:center;gap:.75rem;flex:1;min-width:14rem;color:inherit;text-decoration:none;border-radius:10px}
+header .home:hover h1{color:var(--act)}
+h1{margin:0;font-size:clamp(1.6rem,4vw,2.2rem);letter-spacing:-.035em;line-height:1.1}
+header p{margin:.15rem 0 0;color:var(--mu)}
+#logo{color:var(--tx);flex:none}
+#logo.spin{animation:sweep 1.2s linear 2}
+@keyframes sweep{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#logo.spin{animation:none}}
+button{font:inherit;cursor:pointer}
+.btn{border:1px solid var(--line);background:var(--card);color:var(--tx);border-radius:10px;padding:.45rem .8rem}
+.btn:hover{border-color:var(--mu)}
+.btn.pri{background:var(--ac);border-color:var(--ac);color:#241a00;font-weight:600}
+.btn.ghost{background:none;width:100%;color:var(--mu)}
+:focus-visible{outline:2px solid var(--act);outline-offset:2px}
+.bar{display:flex;gap:.5rem;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:.5rem}
+.seg{display:flex;background:var(--bg);border-radius:12px;padding:3px}
+.seg label{padding:.4rem .9rem;border-radius:9px;cursor:pointer;color:var(--mu)}
+.seg label:has(:checked){background:var(--card);color:var(--tx);font-weight:600;box-shadow:0 0 0 1px var(--line)}
+.seg input{position:absolute;opacity:0}
+.seg label:has(:focus-visible){outline:2px solid var(--act)}
+.bar input[type=search]{flex:1;min-width:10rem;border:0;background:none;color:var(--tx);font:inherit;font-size:1.05rem;padding:0 .5rem}
+.bar input[type=search]:focus{outline:none}
+.bar:focus-within{border-color:var(--act)}
+h2{font-size:1.15rem;letter-spacing:-.01em;margin:2.2rem 0 .8rem;display:flex;align-items:baseline;gap:.6rem}
+h2 small{font-weight:400;color:var(--mu);font-size:.9rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:1rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
+.poster{aspect-ratio:2/3;background:var(--line)}
+.poster img,.mono{width:100%;height:100%;object-fit:cover;display:block}
+.mono{display:grid;place-items:center;font-size:3.5rem;font-weight:700;color:hsl(var(--h) 70% 85%);background:linear-gradient(160deg,hsl(var(--h) 45% 32%),hsl(calc(var(--h) + 40) 50% 18%))}
+.meta{padding:.7rem .75rem .75rem;display:flex;flex-direction:column;gap:.35rem;flex:1}
+.meta h3{margin:0;font-size:.98rem;line-height:1.25;letter-spacing:-.01em}
+.sub{color:var(--mu);font-size:.82rem}
+.chip{align-self:flex-start;font-size:.78rem;padding:.12rem .55rem;border-radius:99px;background:var(--line);color:var(--mu)}
+.chips{display:flex;flex-wrap:wrap;gap:.3rem}
+.chip.pf{background:none;box-shadow:inset 0 0 0 1px var(--line)}
+.chip.wait{background:color-mix(in srgb,var(--ac) 22%,transparent);color:var(--act)}
+.meta .btn{margin-top:auto}
+.empty{border:1px dashed var(--line);border-radius:16px;padding:2.5rem 1rem;text-align:center;color:var(--mu)}
+dialog{border:1px solid var(--line);border-radius:22px;background:var(--card);color:var(--tx);width:min(640px,calc(100% - 2rem));padding:1.5rem}
+dialog::backdrop{background:#0009;backdrop-filter:blur(6px)}
+dialog h2{margin:0 0 .3rem}dialog p{margin:0 0 1rem;color:var(--mu)}
+dialog .row{display:flex;gap:.5rem;align-items:center;margin-bottom:1rem}
+dialog input[type=text]{width:4.5rem;font:inherit;padding:.4rem;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--tx);text-transform:uppercase}
+#pl{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.5rem;max-height:46vh;overflow:auto;padding:2px}
+.tile{display:flex;align-items:center;gap:.55rem;border:1px solid var(--line);border-radius:12px;padding:.45rem .6rem;cursor:pointer;font-size:.9rem}
+.tile:has(:checked){border-color:var(--ac);background:color-mix(in srgb,var(--ac) 14%,transparent)}
+.tile:has(:focus-visible){outline:2px solid var(--act)}
+.tile input{position:absolute;opacity:0}
+.tile img{width:28px;height:28px;border-radius:7px}
+.foot{display:flex;justify-content:flex-end;gap:.5rem;margin-top:1.2rem}
+#toast{position:fixed;inset:auto auto 1.5rem 50%;margin:0;transform:translateX(-50%);border:0;background:var(--tx);color:var(--bg);padding:.6rem 1rem;border-radius:12px;max-width:min(560px,90vw);overflow:visible;transition:opacity .2s,translate .2s}
+@starting-style{#toast:popover-open{opacity:0;translate:0 1rem}}
+.msg{margin:.8rem 0 0;padding:.6rem .8rem;border-radius:10px;background:color-mix(in srgb,#e5484d 14%,transparent);color:#e5484d;font-size:.9rem}
+.msg:empty{display:none}
+.dot{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;font-weight:700;font-size:.85rem;color:#fff;background:hsl(var(--h) 50% 35%);flex:none}
+dialog select,dialog input:not([type=checkbox]){font:inherit;padding:.45rem .6rem;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--tx);width:100%}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:.6rem}
+.fields label{display:grid;gap:.2rem;font-size:.85rem;color:var(--mu)}
+dialog h3{margin:1.1rem 0 .5rem;font-size:1rem}
+#nd{max-height:90vh;overflow:auto}
+#nr{list-style:none;padding:0;margin:.8rem 0 0}#nr .ok{color:var(--ok)}#nr .bad{color:#e5484d}
+</style>
+<main>
+<header>
+  <a class="home" href="/">
+  <svg id="logo" viewBox="0 0 32 32" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+    <circle cx="16" cy="16" r="13" opacity=".3"/><circle cx="16" cy="16" r="7" opacity=".55"/>
+    <path d="M16 16 L26 7" stroke="var(--ac)"/><circle cx="16" cy="16" r="2.2" fill="var(--ac)" stroke="none"/>
+  </svg>
+  <div class="t"><h1>Release Radar</h1><p>Alerts for releases you can actually watch.</p></div>
+  </a>
+  <button class="btn" id="bp">Platforms</button>
+  <button class="btn" id="bc">Check now</button>
+  <button class="btn" id="bn">Notifications</button>
+  <button class="btn" id="bg">Settings</button>
+  <button class="btn" id="bo">Sign out</button>
+</header>
+
+<form id="f" class="bar">
+  <div class="seg" role="radiogroup" aria-label="What to search for">
+    <label><input type="radio" name="k" value="tv" checked>Shows</label>
+    <label><input type="radio" name="k" value="movie">Movies</label>
+    <label><input type="radio" name="k" value="artist">Artists</label>
+  </div>
+  <input type="search" id="q" placeholder="Search for something to follow" aria-label="Search" required>
+  <button class="btn pri">Search</button>
+</form>
+
+<section id="rs" hidden><h2>Results</h2><div class="grid" id="res"></div></section>
+<h2>Watching <small id="n"></small></h2>
+<div class="grid" id="wl"></div>
+</main>
+
+<dialog id="dlg">
+  <h2>Your platforms</h2>
+  <p>You'll only be alerted when a release is on a service you tick. Tick none to hear about everything.</p>
+  <div class="fields" style="margin-bottom:1rem"><label>Country<select id="reg"></select></label></div>
+  <div id="pl"></div>
+  <div class="foot"><button class="btn" id="cx">Cancel</button><button class="btn pri" id="sv">Save platforms</button></div>
+</dialog>
+<dialog id="sd">
+  <h2>Settings</h2>
+  <p>Availability data comes from the Streaming Availability API on RapidAPI. Its free plan (100 requests a day) is plenty for a personal watchlist.</p>
+  <div class="fields">
+    <label>RapidAPI key<input id="tk" type="password" autocomplete="off"></label>
+    <label>Check for releases<select id="iv"><option value="1">Daily</option><option value="7">Weekly</option>
+      <option value="14">Every 2 weeks</option><option value="30">Monthly</option><option value="0">Only when I press Check now</option></select></label>
+  </div>
+  <p class="msg" id="gm" role="alert"></p>
+  <div class="foot"><button class="btn" id="gx">Close</button><button class="btn pri" id="gs">Save settings</button></div>
+</dialog>
+<dialog id="nd">
+  <h2>Notifications</h2>
+  <p>Alerts go to every channel you fill in. Leave a channel empty to turn it off.</p>
+  <form id="nf" autocomplete="off" onsubmit="return false">
+    <h3>ntfy</h3><div class="fields">
+      <label>Server URL<input name="ntfy_url" placeholder="https://ntfy.example.com"></label>
+      <label>Topic<input name="ntfy_topic"></label>
+      <label>Access token or user:password, if the topic is protected<input name="ntfy_token" type="password"></label></div>
+    <h3>Telegram</h3><div class="fields">
+      <label>Bot token<input name="tg_token" type="password"></label>
+      <label>Chat ID<input name="tg_chat"></label></div>
+    <h3>Email</h3><div class="fields">
+      <label>SMTP server<input name="smtp_host" placeholder="smtp.example.com"></label>
+      <label>Port<input name="smtp_port" placeholder="587"></label>
+      <label>Username<input name="smtp_user"></label>
+      <label>Password<input name="smtp_password" type="password"></label>
+      <label>From address<input name="smtp_from"></label>
+      <label>Send alerts to<input name="smtp_to"></label></div>
+  </form>
+  <ul id="nr"></ul>
+  <div class="foot"><button class="btn" id="nx">Close</button><button class="btn" id="ns">Save</button><button class="btn pri" id="nt">Save and send test</button></div>
+</dialog>
+<div id="toast" popover="manual" role="status" aria-live="polite"></div>
+
+<script>
+const $=s=>document.querySelector(s),H={'Content-Type':'application/json'},IMG='https://image.tmdb.org/t/p/';
+const J=(u,o)=>fetch(u,o).then(r=>{if(r.status===401){location='/login';throw 0}return r.json()}),KIND={tv:'Show',movie:'Movie',artist:'Artist'};
+let sel=new Set();
+function el(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x)e.textContent=x;return e}
+function toast(m){const t=$('#toast');t.textContent=m;clearTimeout(toast.h);try{t.hidePopover()}catch(e){}t.showPopover();toast.h=setTimeout(()=>{try{t.hidePopover()}catch(e){}},m.length>80?8000:3500)}
+function art(x){if(x.poster){const i=new Image();i.src=x.poster;i.alt='';i.loading='lazy';return i}
+  const d=el('div','mono',[...x.name][0]);d.style.setProperty('--h',[...x.name].reduce((a,c)=>a+c.charCodeAt(0),0)%360);return d}
+function card(x,sub,chip,label,fn){
+  const c=el('article','card'),p=el('div','poster'),m=el('div','meta');p.append(art(x));
+  m.append(el('h3','',x.name),el('span','sub',sub));
+  if(chip){const r=el('div','chips');[].concat(chip.text).forEach((t,i)=>r.append(el('span','chip'+(chip.wait?' wait':'')+(i?' pf':''),t)));m.append(r)}
+  const b=el('button','btn ghost',label);b.setAttribute('aria-label',label+' '+x.name);b.onclick=fn;m.append(b);
+  c.append(p,m);return c}
+async function load(){
+  const d=await J('/api/watch'),g=$('#wl');g.replaceChildren();$('#n').textContent=d.length?d.length+(d.length>1?' titles':' title'):'';
+  if(!d.length){g.className='';g.append(el('div','empty','Nothing here yet. Search for a show, movie or artist above and add it.'));return}
+  g.className='grid';
+  d.forEach(x=>g.append(card(x,KIND[x.kind],x.status,'Remove',async()=>{await J(`/api/watch/${x.kind}/${x.ref}`,{method:'DELETE'});toast('Removed '+x.name);load()})))}
+$('#f').onsubmit=async e=>{e.preventDefault();const k=new FormData(e.target).get('k');
+  const d=await J(`/api/search?kind=${k}&q=${encodeURIComponent($('#q').value)}`);
+  if(d.error)return toast(d.error);
+  const g=$('#res');g.replaceChildren();$('#rs').hidden=false;
+  if(!d.length)g.append(el('div','empty','No matches. Try a different spelling.'));
+  d.forEach(x=>g.append(card(x,x.label.slice(x.name.length).replace(/^[\s–]+/,'')||KIND[k],null,'Add',async()=>{
+    await J('/api/watch',{method:'POST',headers:H,body:JSON.stringify({kind:k,ref:x.ref,name:x.name,poster:x.poster})});
+    $('#rs').hidden=true;toast('Added '+x.name);load()})))};
+let cat=[];
+function draw(){const g=$('#pl');g.replaceChildren();
+  cat.forEach(p=>{const l=el('label','tile'),c=document.createElement('input'),d=el('span','dot');
+    c.type='checkbox';c.checked=sel.has(p.id);c.onchange=()=>c.checked?sel.add(p.id):sel.delete(p.id);
+    d.style.background=p.color||'#475069';d.style.width='46px';
+    if(p.logo){const i=new Image();i.src=p.logo;i.alt='';i.style.cssText='width:34px;height:20px;object-fit:contain';d.append(i)}else d.textContent=p.name[0];
+    l.append(c,d,el('span','',p.name));g.append(l)})}
+async function cfg(){const d=await J('/api/settings');cat=d.services;sel=new Set(d.platforms);
+  $('#reg').replaceChildren(...d.regions.map(([c,n])=>new Option(n,c)));$('#reg').value=d.region;draw()}
+$('#reg').onchange=async()=>{cat=await J('/api/services?region='+$('#reg').value);draw()};
+$('#bp').onclick=()=>$('#dlg').showModal();$('#cx').onclick=()=>$('#dlg').close();
+$('#sv').onclick=async()=>{await J('/api/settings',{method:'POST',headers:H,body:JSON.stringify({region:$('#reg').value,platforms:[...sel]})});
+  $('#dlg').close();toast('Platforms saved')};
+const nf=()=>$('#nf').elements;
+$('#bn').onclick=async()=>{const d=await J('/api/notify');for(const k in d)if(nf()[k])nf()[k].value=d[k];
+  $('#nr').replaceChildren();$('#nd').showModal()};
+$('#nx').onclick=()=>$('#nd').close();
+const nsave=()=>J('/api/notify',{method:'POST',headers:H,body:JSON.stringify(Object.fromEntries(new FormData($('#nf'))))});
+$('#ns').onclick=async()=>{await nsave();toast('Notification settings saved')};
+$('#nt').onclick=async()=>{await nsave();const d=await J('/api/test',{method:'POST'}),u=$('#nr'),N={ntfy:'ntfy',telegram:'Telegram',email:'Email'};
+  u.replaceChildren();Object.entries(d).forEach(([k,v])=>u.append(el('li',v==='ok'?'ok':'bad',(N[k]||'Problem')+': '+(v==='ok'?'test alert sent':v))))};
+$('#bo').onclick=async()=>{await fetch('/logout',{method:'POST'});location='/login'};
+$('#bc').onclick=()=>{J('/api/check',{method:'POST'});const l=$('#logo');l.classList.remove('spin');void l.getBoundingClientRect();l.classList.add('spin');toast('Checking your watchlist')};
+$('#bg').onclick=()=>{$('#gm').textContent='';$('#sd').showModal()};$('#gx').onclick=()=>$('#sd').close();
+$('#gs').onclick=async()=>{const d=await J('/api/general',{method:'POST',headers:H,body:JSON.stringify({api_key:$('#tk').value,schedule_days:+$('#iv').value})});
+  $('#gm').textContent=d.ok?'':d.error;if(d.ok){$('#sd').close();toast('Settings saved');cfg();load()}};
+(async()=>{const d=await J('/api/general');$('#tk').value=d.api_key;$('#iv').value=d.schedule_days;if(!d.api_key)$('#sd').showModal()})();
+cfg();load();
+</script>
