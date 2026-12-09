@@ -36,8 +36,11 @@ jobs:
           docker pull -q curlimages/curl:latest >/dev/null
           probe() { # where url expect
             rc=0   # steps run under bash -e: capture the exit code instead of aborting
-            if [ "$1" = runner ]; then curl -ksS -o /dev/null --connect-timeout 5 -m 10 "$2" 2>/dev/null || rc=$?
-            else docker run --rm --entrypoint curl curlimages/curl:latest -ksS -o /dev/null --connect-timeout 5 -m 10 "$2" || rc=$?; fi
+            # "open" gets retries + a longer timeout: the cluster's internet egress occasionally drops first SYNs
+            # (2-3 s connects, policy or not). "blocked": a single 5 s attempt must time out (rc 28).
+            if [ "$3" = open ]; then opts="--connect-timeout 10 --retry 3 --retry-all-errors"; else opts="--connect-timeout 5"; fi
+            if [ "$1" = runner ]; then curl -ksS -o /dev/null $opts -m 30 "$2" 2>/dev/null || rc=$?
+            else docker run --rm --entrypoint curl curlimages/curl:latest -ksS -o /dev/null $opts -m 30 "$2" 2>/dev/null || rc=$?; fi
             if [ "$3" = open ] && [ $rc -eq 0 ]; then echo "ok    $1 -> $2 reachable"
             elif [ "$3" = blocked ] && [ $rc -eq 28 ]; then echo "ok    $1 -> $2 blocked"
             else echo "FAIL  $1 -> $2 expected $3 (curl rc=$rc)"; fail=1; fi
