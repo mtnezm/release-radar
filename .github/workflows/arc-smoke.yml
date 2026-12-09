@@ -19,7 +19,9 @@ jobs:
       - name: Docker daemon
         run: docker version
       - name: Run a container
-        run: docker run --rm alpine:3 echo hello-from-dind
+        run: |
+          docker run --rm alpine:3 echo hello-from-dind
+          docker run --rm --user 1000:1000 alpine:3 id   # non-root image user (dind needs SYS_PTRACE)
       - name: Build an image (BuildKit)
         run: |
           printf 'FROM alpine:3\nRUN echo built > /built\n' > Dockerfile.smoke
