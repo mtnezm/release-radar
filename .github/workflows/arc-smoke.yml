@@ -31,9 +31,11 @@ jobs:
         run: |
           set -u
           fail=0
+          docker pull -q curlimages/curl:latest >/dev/null
           probe() { # where url expect
-            if [ "$1" = runner ]; then curl -ksS -o /dev/null --connect-timeout 5 -m 10 "$2" 2>/dev/null; rc=$?
-            else docker run --rm curlimages/curl:latest -ksS -o /dev/null --connect-timeout 5 -m 10 "$2" 2>/dev/null; rc=$?; fi
+            rc=0   # steps run under bash -e: capture the exit code instead of aborting
+            if [ "$1" = runner ]; then curl -ksS -o /dev/null --connect-timeout 5 -m 10 "$2" 2>/dev/null || rc=$?
+            else docker run --rm --entrypoint curl curlimages/curl:latest -ksS -o /dev/null --connect-timeout 5 -m 10 "$2" || rc=$?; fi
             if [ "$3" = open ] && [ $rc -eq 0 ]; then echo "ok    $1 -> $2 reachable"
             elif [ "$3" = blocked ] && [ $rc -eq 28 ]; then echo "ok    $1 -> $2 blocked"
             else echo "FAIL  $1 -> $2 expected $3 (curl rc=$rc)"; fail=1; fi
