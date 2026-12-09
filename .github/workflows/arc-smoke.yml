@@ -25,6 +25,26 @@ jobs:
           printf 'FROM alpine:3\nRUN echo built > /built\n' > Dockerfile.smoke
           docker build -q -f Dockerfile.smoke -t arc-smoke:test .
           docker run --rm arc-smoke:test cat /built
+      # The runner pods may only reach the internet + cluster DNS. Calico drops denied packets, so
+      # "blocked" means a connect timeout (curl rc 28); any other error (TLS, refused) means reachable.
+      - name: Egress policy (runner and dind containers)
+        run: |
+          set -u
+          fail=0
+          probe() { # where url expect
+            if [ "$1" = runner ]; then curl -ksS -o /dev/null --connect-timeout 5 -m 10 "$2" 2>/dev/null; rc=$?
+            else docker run --rm curlimages/curl:latest -ksS -o /dev/null --connect-timeout 5 -m 10 "$2" 2>/dev/null; rc=$?; fi
+            if [ "$3" = open ] && [ $rc -eq 0 ]; then echo "ok    $1 -> $2 reachable"
+            elif [ "$3" = blocked ] && [ $rc -eq 28 ]; then echo "ok    $1 -> $2 blocked"
+            else echo "FAIL  $1 -> $2 expected $3 (curl rc=$rc)"; fail=1; fi
+          }
+          for w in runner container; do
+            probe $w https://github.com open
+            probe $w https://192.168.0.99 blocked        # LAN / Traefik LB
+            probe $w https://192.168.0.253:6443 blocked  # control-plane node
+            probe $w https://10.96.0.1 blocked           # Kubernetes API Service
+          done
+          exit $fail
 
   container-job:
     runs-on: avm
